@@ -1,13 +1,16 @@
+"""Train Random Forest and XGBoost with MLflow experiment tracking.
+
+Run:
+    python -m ml.training.train_with_mlflow
+"""
 
 import json
-from pathlib import Path
 
 import joblib
 import mlflow
 import mlflow.sklearn
 import pandas as pd
 
-from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score,
@@ -19,50 +22,23 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
 
 from xgboost import XGBClassifier
 
+from ml.common import (
+    ARTIFACT_DIR,
+    EVALUATION_DIR,
+    FEATURES,
+    RANDOM_STATE,
+    TARGET,
+    TRAIN_PATH,
+    TEST_PATH,
+    build_preprocessor,
+)
 from ml.tracking.mlflow_config import configure_mlflow
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-PROCESSED_DIR = PROJECT_ROOT / "ml" / "data" / "processed"
-ARTIFACT_DIR = PROJECT_ROOT / "ml" / "artifacts"
-EVALUATION_DIR = PROJECT_ROOT / "ml" / "evaluation"
-
 THRESHOLD_PATH = EVALUATION_DIR / "thresholds.json"
-
-TARGET = "Machine failure"
-
-CATEGORICAL = ["Type"]
-
-NUMERIC = [
-    "Air temperature",
-    "Process temperature",
-    "Rotational speed",
-    "Torque",
-    "Tool wear",
-]
-
-FEATURES = CATEGORICAL + NUMERIC
-
-RANDOM_STATE = 42
-
-
-def build_preprocessor():
-
-    return ColumnTransformer(
-        transformers=[
-            (
-                "categorical",
-                OneHotEncoder(handle_unknown="ignore"),
-                CATEGORICAL,
-            ),
-            ("numeric", "passthrough", NUMERIC),
-        ]
-    )
 
 
 def build_models(scale_pos_weight):
@@ -92,8 +68,8 @@ def train_with_tracking():
 
     configure_mlflow()
 
-    train_df = pd.read_csv(PROCESSED_DIR / "train.csv")
-    test_df = pd.read_csv(PROCESSED_DIR / "test.csv")
+    train_df = pd.read_csv(TRAIN_PATH)
+    test_df = pd.read_csv(TEST_PATH)
 
     X_train = train_df[FEATURES]
     y_train = train_df[TARGET]
@@ -129,14 +105,10 @@ def train_with_tracking():
 
             probabilities = pipeline.predict_proba(X_test)[:, 1]
 
-            predictions = (
-                probabilities >= threshold
-            ).astype(int)
+            predictions = (probabilities >= threshold).astype(int)
 
             tn, fp, fn, tp = confusion_matrix(
-                y_test,
-                predictions,
-                labels=[0, 1],
+                y_test, predictions, labels=[0, 1]
             ).ravel()
 
             metrics = {
@@ -150,9 +122,7 @@ def train_with_tracking():
                 "f1_score": f1_score(
                     y_test, predictions, zero_division=0
                 ),
-                "roc_auc": roc_auc_score(
-                    y_test, probabilities
-                ),
+                "roc_auc": roc_auc_score(y_test, probabilities),
                 "pr_auc": average_precision_score(
                     y_test, probabilities
                 ),
@@ -181,8 +151,7 @@ def train_with_tracking():
             })
 
             mlflow.log_metrics({
-                key: float(value)
-                for key, value in metrics.items()
+                key: float(value) for key, value in metrics.items()
             })
 
             model_path = ARTIFACT_DIR / f"{name}_mlflow.joblib"
@@ -190,9 +159,9 @@ def train_with_tracking():
             joblib.dump(pipeline, model_path)
 
             mlflow.log_artifact(
-                str(model_path),
-                artifact_path="model_files",
+                str(model_path), artifact_path="model_files"
             )
+
             mlflow.sklearn.log_model(
                 pipeline,
                 name="model",

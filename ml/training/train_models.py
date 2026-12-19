@@ -1,11 +1,14 @@
+"""Train Random Forest and XGBoost models, evaluate, and save artifacts.
+
+Run:
+    python -m ml.training.train_models
+"""
 
 import json
-from pathlib import Path
 
 import joblib
 import pandas as pd
 
-from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score,
@@ -18,51 +21,19 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
 
 from xgboost import XGBClassifier
 
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-PROCESSED_DIR = PROJECT_ROOT / "ml" / "data" / "processed"
-ARTIFACT_DIR = PROJECT_ROOT / "ml" / "artifacts"
-EVALUATION_DIR = PROJECT_ROOT / "ml" / "evaluation"
-
-TARGET = "Machine failure"
-
-CATEGORICAL_FEATURES = ["Type"]
-
-NUMERIC_FEATURES = [
-    "Air temperature",
-    "Process temperature",
-    "Rotational speed",
-    "Torque",
-    "Tool wear",
-]
-
-FEATURES = CATEGORICAL_FEATURES + NUMERIC_FEATURES
-
-RANDOM_STATE = 42
-
-
-def build_preprocessor():
-
-    return ColumnTransformer(
-        transformers=[
-            (
-                "categorical",
-                OneHotEncoder(handle_unknown="ignore"),
-                CATEGORICAL_FEATURES,
-            ),
-            (
-                "numeric",
-                "passthrough",
-                NUMERIC_FEATURES,
-            ),
-        ],
-        remainder="drop",
-    )
+from ml.common import (
+    ARTIFACT_DIR,
+    EVALUATION_DIR,
+    FEATURES,
+    RANDOM_STATE,
+    TARGET,
+    TRAIN_PATH,
+    TEST_PATH,
+    build_preprocessor,
+)
 
 
 def build_models(scale_pos_weight):
@@ -139,19 +110,14 @@ def train_models():
 
     print("\n========== MODEL TRAINING ==========\n")
 
-    train_path = PROCESSED_DIR / "train.csv"
-    test_path = PROCESSED_DIR / "test.csv"
-
-    if not train_path.exists() or not test_path.exists():
-        raise FileNotFoundError(
-            "Training or testing dataset is missing."
-        )
+    if not TRAIN_PATH.exists() or not TEST_PATH.exists():
+        raise FileNotFoundError("Training or testing dataset is missing.")
 
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
     EVALUATION_DIR.mkdir(parents=True, exist_ok=True)
 
-    train_df = pd.read_csv(train_path)
-    test_df = pd.read_csv(test_path)
+    train_df = pd.read_csv(TRAIN_PATH)
+    test_df = pd.read_csv(TEST_PATH)
 
     X_train = train_df[FEATURES]
     y_train = train_df[TARGET]
@@ -159,13 +125,10 @@ def train_models():
     X_test = test_df[FEATURES]
     y_test = test_df[TARGET]
 
-    # Calculate class imbalance from training data only.
     class_counts = y_train.value_counts()
 
     if 0 not in class_counts or 1 not in class_counts:
-        raise ValueError(
-            "Training data must contain both target classes."
-        )
+        raise ValueError("Training data must contain both target classes.")
 
     scale_pos_weight = class_counts[0] / class_counts[1]
 
@@ -191,12 +154,7 @@ def train_models():
 
         pipeline.fit(X_train, y_train)
 
-        metrics = evaluate_model(
-            name,
-            pipeline,
-            X_test,
-            y_test,
-        )
+        metrics = evaluate_model(name, pipeline, X_test, y_test)
 
         model_path = ARTIFACT_DIR / f"{name}.joblib"
         joblib.dump(pipeline, model_path)

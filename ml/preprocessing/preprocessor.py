@@ -1,74 +1,37 @@
+"""Feature preprocessing: one-hot encode `Type`, pass numerics through.
 
-from pathlib import Path
+Run as a self-test:
+    python -m ml.preprocessing.preprocessor
+"""
 
 import pandas as pd
 
-from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import OneHotEncoder
-
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-PROCESSED_DIR = PROJECT_ROOT / "ml" / "data" / "processed"
-
-CATEGORICAL_FEATURES = [
-    "Type"
-]
-
-NUMERIC_FEATURES = [
-    "Air temperature",
-    "Process temperature",
-    "Rotational speed",
-    "Torque",
-    "Tool wear",
-]
-
-FEATURE_COLUMNS = CATEGORICAL_FEATURES + NUMERIC_FEATURES
-
-TARGET_COLUMN = "Machine failure"
-
-
-def build_preprocessor():
-
-    preprocessor = ColumnTransformer(
-        transformers=[
-            (
-                "categorical",
-                OneHotEncoder(handle_unknown="ignore"),
-                CATEGORICAL_FEATURES
-            ),
-            (
-                "numeric",
-                "passthrough",
-                NUMERIC_FEATURES
-            )
-        ],
-        remainder="drop"
-    )
-
-    return preprocessor
+from ml.common import (
+    FEATURES,
+    TARGET,
+    TRAIN_PATH,
+    TEST_PATH,
+    build_preprocessor,
+)
 
 
 def test_preprocessing():
 
     print("\n========== FEATURE PREPROCESSING ==========\n")
 
-    train_path = PROCESSED_DIR / "train.csv"
-    test_path = PROCESSED_DIR / "test.csv"
-
-    if not train_path.exists() or not test_path.exists():
+    if not TRAIN_PATH.exists() or not TEST_PATH.exists():
         raise FileNotFoundError(
-            "Training or testing dataset not found."
+            "Training or testing dataset not found. Run split_data.py first."
         )
 
-    train_df = pd.read_csv(train_path)
-    test_df = pd.read_csv(test_path)
+    train_df = pd.read_csv(TRAIN_PATH)
+    test_df = pd.read_csv(TEST_PATH)
 
-    X_train = train_df[FEATURE_COLUMNS]
-    X_test = test_df[FEATURE_COLUMNS]
+    X_train = train_df[FEATURES]
+    X_test = test_df[FEATURES]
 
-    y_train = train_df[TARGET_COLUMN]
-    y_test = test_df[TARGET_COLUMN]
+    y_train = train_df[TARGET]
+    y_test = test_df[TARGET]
 
     preprocessor = build_preprocessor()
 
@@ -81,15 +44,8 @@ def test_preprocessing():
     print("Original training shape:", X_train.shape)
     print("Original testing shape:", X_test.shape)
 
-    print(
-        "\nTransformed training shape:",
-        X_train_transformed.shape
-    )
-
-    print(
-        "Transformed testing shape:",
-        X_test_transformed.shape
-    )
+    print("\nTransformed training shape:", X_train_transformed.shape)
+    print("Transformed testing shape:", X_test_transformed.shape)
 
     print("\nTraining target shape:", y_train.shape)
     print("Testing target shape:", y_test.shape)

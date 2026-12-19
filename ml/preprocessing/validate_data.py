@@ -4,6 +4,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ml.common import FEATURE_BOUNDS, TARGET
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -16,7 +18,7 @@ REQUIRED_COLUMNS = [
     "Rotational speed",
     "Torque",
     "Tool wear",
-    "Machine failure",
+    TARGET,
     "TWF",
     "HDF",
     "PWF",
@@ -30,7 +32,7 @@ NUMERIC_COLUMNS = [
     "Rotational speed",
     "Torque",
     "Tool wear",
-    "Machine failure",
+    TARGET,
     "TWF",
     "HDF",
     "PWF",
@@ -39,7 +41,7 @@ NUMERIC_COLUMNS = [
 ]
 
 FAILURE_COLUMNS = [
-    "Machine failure",
+    TARGET,
     "TWF",
     "HDF",
     "PWF",
@@ -131,15 +133,7 @@ def validate_dataset():
                 )
 
     # 8. Basic physical range checks
-    range_checks = {
-        "Air temperature": (250, 350),
-        "Process temperature": (250, 400),
-        "Rotational speed": (0, 10000),
-        "Torque": (0, 200),
-        "Tool wear": (0, 300),
-    }
-
-    for column, (minimum, maximum) in range_checks.items():
+    for column, (minimum, maximum) in FEATURE_BOUNDS.items():
         if column in df.columns and pd.api.types.is_numeric_dtype(df[column]):
             invalid_count = (
                 (df[column] < minimum) |
@@ -153,13 +147,13 @@ def validate_dataset():
                 )
 
     # 9. Target distribution
-    if "Machine failure" in df.columns:
+    if TARGET in df.columns:
         print("\nMachine failure distribution:")
-        print(df["Machine failure"].value_counts())
+        print(df[TARGET].value_counts())
 
         print("\nFailure percentages:")
         print(
-            df["Machine failure"]
+            df[TARGET]
             .value_counts(normalize=True)
             .mul(100)
             .round(2)

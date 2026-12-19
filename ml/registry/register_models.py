@@ -1,7 +1,6 @@
 
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 
 import mlflow
 import mlflow.pyfunc
@@ -11,41 +10,16 @@ from mlflow.tracking import MlflowClient
 
 from ml.tracking.mlflow_config import configure_mlflow
 
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-TRAIN_DATA_PATH = (
-    PROJECT_ROOT / "ml" / "data" / "processed" / "train.csv"
+from ml.common import (
+    EVALUATION_DIR,
+    FEATURES,
+    MODEL_CANDIDATES,
+    TRAIN_PATH,
+    VALIDATION_THRESHOLDS,
 )
 
-REPORT_PATH = (
-    PROJECT_ROOT / "ml" / "evaluation" / "model_validation.json"
-)
 
-TARGET = "Machine failure"
-
-FEATURES = [
-    "Type",
-    "Air temperature",
-    "Process temperature",
-    "Rotational speed",
-    "Torque",
-    "Tool wear",
-]
-
-MODEL_CANDIDATES = {
-    "manufacturing-failure-primary": "random_forest",
-    "manufacturing-failure-backup": "xgboost",
-}
-
-# Initial project acceptance criteria.
-# These are engineering thresholds, not certified plant safety limits.
-VALIDATION_THRESHOLDS = {
-    "recall": 0.80,
-    "precision": 0.45,
-    "pr_auc": 0.75,
-    "f1_score": 0.60,
-}
+REPORT_PATH = EVALUATION_DIR / "model_validation.json"
 
 
 def validate_metrics(metrics):
@@ -202,10 +176,10 @@ def main():
 
     client = MlflowClient()
 
-    if not TRAIN_DATA_PATH.exists():
-        raise FileNotFoundError(TRAIN_DATA_PATH)
+    if not TRAIN_PATH.exists():
+        raise FileNotFoundError(TRAIN_PATH)
 
-    train_df = pd.read_csv(TRAIN_DATA_PATH)
+    train_df = pd.read_csv(TRAIN_PATH)
 
     sample_data = train_df[FEATURES].head(5).copy()
 

@@ -1,6 +1,11 @@
+"""Evaluate the selected models on the held-out test set at the chosen
+decision thresholds.
+
+Run:
+    python -m ml.evaluation.evaluate_selected_models
+"""
 
 import json
-from pathlib import Path
 
 import joblib
 import pandas as pd
@@ -15,24 +20,17 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
+from ml.common import (
+    ARTIFACT_DIR,
+    EVALUATION_DIR,
+    FEATURES,
+    TARGET,
+    TEST_PATH,
+)
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-TEST_PATH = PROJECT_ROOT / "ml/data/processed/test.csv"
-ARTIFACT_DIR = PROJECT_ROOT / "ml/artifacts"
-THRESHOLD_PATH = PROJECT_ROOT / "ml/evaluation/thresholds.json"
-OUTPUT_PATH = PROJECT_ROOT / "ml/evaluation/selected_model_test_results.json"
-
-TARGET = "Machine failure"
-
-FEATURES = [
-    "Type",
-    "Air temperature",
-    "Process temperature",
-    "Rotational speed",
-    "Torque",
-    "Tool wear",
-]
+THRESHOLD_PATH = EVALUATION_DIR / "thresholds.json"
+OUTPUT_PATH = EVALUATION_DIR / "selected_model_test_results.json"
 
 
 def evaluate_selected_models():
@@ -64,18 +62,11 @@ def evaluate_selected_models():
         predictions = (probabilities >= threshold).astype(int)
 
         tn, fp, fn, tp = confusion_matrix(
-            y_test,
-            predictions,
-            labels=[0, 1]
+            y_test, predictions, labels=[0, 1]
         ).ravel()
 
-        precision = precision_score(
-            y_test, predictions, zero_division=0
-        )
-
-        recall = recall_score(
-            y_test, predictions, zero_division=0
-        )
+        precision = precision_score(y_test, predictions, zero_division=0)
+        recall = recall_score(y_test, predictions, zero_division=0)
 
         specificity = tn / (tn + fp) if (tn + fp) else 0
 
@@ -88,9 +79,7 @@ def evaluate_selected_models():
             "f1_score": float(
                 f1_score(y_test, predictions, zero_division=0)
             ),
-            "roc_auc": float(
-                roc_auc_score(y_test, probabilities)
-            ),
+            "roc_auc": float(roc_auc_score(y_test, probabilities)),
             "pr_auc": float(
                 average_precision_score(y_test, probabilities)
             ),
