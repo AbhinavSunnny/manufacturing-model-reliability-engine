@@ -1,0 +1,30 @@
+{
+    "random_forest": {
+        "threshold": 0.15,
+        "accuracy": 0.9665,
+        "precision": 0.5045045045045045,
+        "recall": 0.8235294117647058,
+        "specificity": 0.9715320910973085,
+        "f1_score": 0.6256983240223464,
+        "roc_auc": 0.9637566983315066,
+        "pr_auc": 0.7763644882187599,
+        "true_negatives": 1877,
+        "false_positives": 55,
+        "false_negatives": 12,
+        "true_positives": 56
+    },
+    "xgboost": {
+        "threshold": 0.3,
+        "accuracy": 0.9655,
+        "precision": 0.4954954954954955,
+        "recall": 0.8088235294117647,
+        "specificity": 0.9710144927536232,
+        "f1_score": 0.6145251396648045,
+        "roc_auc": 0.9714179149920839,
+        "pr_auc": 0.8323069142597567,
+        "true_negatives": 1876,
+        "false_positives": 56,
+        "false_negatives": 13,
+        "true_positives": 55
+    }
+}

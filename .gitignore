@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environment
+venv/
+.venv/
+
+# Environment / secrets
+.env
+
+# macOS
+.DS_Store
+
+# MLflow local tracking store and file backend (runtime artifacts)
+ml/tracking/mlflow.db
+mlruns/
+
+# Serialized model artifacts (regenerable via the training scripts)
+ml/artifacts/
