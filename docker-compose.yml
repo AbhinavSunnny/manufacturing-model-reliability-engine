@@ -14,8 +14,9 @@ services:
       # Serialized models are gitignored and mounted read-only; the image
       # contains only code + dependencies, so model updates need no rebuild.
       - ./ml/artifacts:/app/ml/artifacts:ro
-      # Writable volume for the append-only prediction log (drift detection).
-      - prediction-log:/app/ml/prediction_log
+      # Bind-mounted (not a named volume) so the host-side drift/training
+      # scripts can read the container's prediction log directly.
+      - ./ml/prediction_log:/app/ml/prediction_log
     restart: unless-stopped
 
   prometheus:
@@ -48,4 +49,3 @@ services:
 volumes:
   prometheus-data:
   grafana-data:
-  prediction-log:
