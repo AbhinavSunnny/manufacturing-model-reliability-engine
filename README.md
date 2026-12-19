@@ -18,7 +18,8 @@ dataset), built with scikit-learn, XGBoost, MLflow, FastAPI and Streamlit.
       tracking/            MLflow tracking configuration (SQLite backend)
     frontend/streamlit_app Streamlit dashboard (prediction, metrics, drift, registry)
     infrastructure/        Prometheus / Grafana configuration
-    deployment/            (reserved) GitHub Actions workflows
+    .github/               GitHub Actions CI workflow
+    deployment/            (reserved) Deployment artifacts
     docs/                  (reserved) Documentation
     scripts/               (reserved) Utility scripts
 
@@ -59,6 +60,10 @@ Run every script from the project root with `python -m`:
 The pipeline uses the AI4I 2020 predictive-maintenance dataset
 (https://archive.ics.uci.edu/dataset/601) and predicts the binary target
 "Machine failure" from machine type and five sensor readings.
+
+Note: the API serves predictions from trained model artifacts under
+`ml/artifacts/` (gitignored). Run the pipeline above to generate them before
+starting the API, otherwise `/ready` returns 503 until the models exist.
 
 ## Backend API
 
@@ -102,7 +107,8 @@ Open http://localhost:8501 in a browser. The dashboard provides:
 
 - Prometheus (http://localhost:9090) scrapes `/metrics`.
 - Grafana (http://localhost:3000) ships a provisioned "MRE Serving Overview"
-  dashboard.
+  dashboard. Default login: `admin` / `admin` (override via
+  `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`).
 - Drift detection: `python -m ml.drift.detect_drift` (PSI vs reference stats).
 - Scheduled retraining: `python -m ml.drift.retrain_on_drift` (run once, or
   `--interval 3600` for a loop); it retrains on significant drift and

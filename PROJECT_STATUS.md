@@ -13,6 +13,7 @@ Manufacturing Model Reliability Engine — ML pipeline (sklearn/XGBoost/MLflow) 
 - Phase 6 — Model governance: champion/challenger promotion, promotion safeguards, rollback. DONE.
 - Phase 7 — Scheduled drift-triggered retraining: drift check, lock, cooldown, retrain + champion/challenger promotion. DONE.
 - Phase 8 — Streamlit dashboard: prediction UI, serving metrics, drift, model registry; light enterprise theme. DONE.
+- Phase 9 — Release & portfolio readiness: CI fix (dev deps), README prerequisites, MIT LICENSE. DONE.
 
 ## Architecture
 

@@ -12,7 +12,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# Install the curated serving-runtime dependencies (28 pinned packages).
+# Install the curated serving-runtime dependencies (29 pinned packages).
 # xgboost is installed CPU-only from a patched copy of the official Linux
 # ARM64 wheel: its metadata declares nvidia-nccl-cu12 as a hard dependency on
 # Linux, which pulls a ~1 GB CUDA runtime that CPU-only inference never uses.
