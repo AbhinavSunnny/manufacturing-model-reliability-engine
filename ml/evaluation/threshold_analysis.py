@@ -42,6 +42,34 @@ def build_pipeline(classifier):
     ])
 
 
+def select_best_threshold(threshold_results):
+    """Choose a decision threshold by the business guardrail.
+
+    Prioritize recall while requiring at least 50% precision (a
+    failure-prediction model must not raise too many false alarms). When no
+    candidate meets the precision bar, fall back to the best F1 score.
+
+    `threshold_results` is a list of dicts with keys "threshold",
+    "precision", "recall" and "f1_score". Returns the chosen dict.
+    """
+
+    eligible = [
+        item for item in threshold_results
+        if item["precision"] >= 0.50
+    ]
+
+    if eligible:
+        return max(
+            eligible,
+            key=lambda item: (item["recall"], item["f1_score"]),
+        )
+
+    return max(
+        threshold_results,
+        key=lambda item: item["f1_score"],
+    )
+
+
 def analyze_thresholds():
 
     print("\n========== THRESHOLD ANALYSIS ==========\n")
@@ -122,23 +150,7 @@ def analyze_thresholds():
                 "f1_score": round(float(f1), 4),
             })
 
-        # Business guardrail: prioritize recall while requiring at least
-        # 50% precision. This is a configurable assumption.
-        eligible = [
-            item for item in threshold_results
-            if item["precision"] >= 0.50
-        ]
-
-        if eligible:
-            best = max(
-                eligible,
-                key=lambda item: (item["recall"], item["f1_score"]),
-            )
-        else:
-            best = max(
-                threshold_results,
-                key=lambda item: item["f1_score"],
-            )
+        best = select_best_threshold(threshold_results)
 
         results[name] = {
             "selected_threshold": best["threshold"],
