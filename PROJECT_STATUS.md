@@ -8,28 +8,29 @@ Manufacturing Model Reliability Engine — ML pipeline (sklearn/XGBoost/MLflow) 
 - Phase 1 — Serving (6830530, bcb226c): `/predict` endpoint, model loading, primary/backup failover, real readiness.
 - Phase 2 — Registry + CI (819baf0): registration + promotion (staging/production aliases), validation-gate fix, registry tests, GitHub Actions CI.
 - Phase 3 — Test coverage: DONE (3d5af43).
-- Phase 4 — Deployment: Dockerfile, docker-compose, curated requirements. DONE.
-- Phase 5 — Production reliability: Prometheus/Grafana, prediction logging, drift detection + retraining trigger. Pending.
+- Phase 4 — Deployment: Dockerfile, docker-compose, curated requirements. DONE (a950893).
+- Phase 5 — Production reliability: Prometheus/Grafana, prediction logging, drift detection. DONE (retraining trigger deferred).
 
 ## Architecture
 
-- `backend/` FastAPI service: `/health /live /ready /predict`; primary/backup model failover in `model_service.py`.
+- `backend/` FastAPI service: `/health /live /ready /predict /metrics`; primary/backup model failover in `model_service.py`; Prometheus metrics in `monitoring/metrics.py`; append-only prediction log (SQLite, feature values only) in `monitoring/prediction_log.py`.
 - `ml/` training pipeline: download -> validate -> split -> preprocess -> train (RF/XGB, MLflow-tracked) -> threshold analysis -> held-out eval -> registry (validate + register/promote).
+- `ml/drift/detect_drift.py`: PSI feature drift vs `ml/evaluation/reference_stats.json` baseline; min 100 samples; exits 1 on significant drift.
 - `ml/common.py` single source of truth: FEATURES, TARGET, thresholds, paths, `build_preprocessor()`.
 - Docker serving image: `python:3.11-slim` (native linux/arm64), non-root user (uid 10001), liveness HEALTHCHECK on `/live` (readiness stays separate at `/ready`). Models mounted read-only from `./ml/artifacts`; `thresholds.json` baked via `COPY ml/`. Image `mre-api:latest` = 1.11 GB (was 1.89 GB before dropping the unused NVIDIA NCCL/CUDA runtime — xgboost installed CPU-only from a patched copy of the official Linux ARM64 wheel with the single `nvidia-nccl-cu12` Requires-Dist line removed, yielding a clean `pip check`).
-- `docker-compose.yml`: `api` service, port 8000:8000, `APP_ENV=production`, read-only artifacts volume, `restart: unless-stopped`.
+- `docker-compose.yml`: `api` (8000), `prometheus` (9090, scrapes `/metrics`), `grafana` (3000, provisioned "MRE Serving Overview" dashboard); read-only artifacts volume + writable `prediction-log` volume.
 
 ## Dependencies
 
-- `requirements.txt` — 28 pinned serving-runtime packages (fastapi, uvicorn, pydantic, pydantic-settings, starlette, joblib, scikit-learn, xgboost, pandas, numpy, scipy + hard transitive deps).
+- `requirements.txt` — 29 pinned serving-runtime packages (fastapi, uvicorn, pydantic, pydantic-settings, starlette, joblib, scikit-learn, xgboost, pandas, numpy, scipy, prometheus-client + hard transitive deps).
 - `requirements-dev.txt` — `-r requirements.txt` + 76 pinned dev packages (mlflow, matplotlib, seaborn, ucimlrepo, pytest, gunicorn, uvicorn standard extras).
 
 ## Tests
 
-48 passing. Run: `python -m pytest backend/tests ml/tests -q`
+65 passing. Run: `python -m pytest backend/tests ml/tests -q`
 
-- `backend/tests/`: health (7), predictions (8), readiness.
-- `ml/tests/`: registry (8), validate_data (9), split_data (5), preprocessor (5), threshold_analysis (4).
+- `backend/tests/`: health (7), metrics (4), prediction_log (4), predictions (7), readiness (4).
+- `ml/tests/`: drift (9), preprocessor (5), registry (7), split_data (5), threshold_analysis (4), validate_data (9).
 
 ## Commits (main)
 
@@ -39,7 +40,8 @@ Manufacturing Model Reliability Engine — ML pipeline (sklearn/XGBoost/MLflow) 
 - bcb226c fix(serving)
 - 819baf0 feat(phase-2)
 - 3d5af43 test: ML pipeline validation and threshold analysis coverage
+- a950893 feat(phase-4): Docker deployment foundation
 
 ## Next steps
 
-- Phase 5: Prometheus /metrics, Grafana dashboards, prediction logging, drift detection, retraining trigger.
+- Retraining trigger: run drift detection on a schedule and trigger the training pipeline on significant drift.

@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     THRESHOLDS_PATH: str = str(
         PROJECT_ROOT / "ml" / "evaluation" / "thresholds.json"
     )
+    PREDICTION_LOG_PATH: str = str(
+        PROJECT_ROOT / "ml" / "prediction_log" / "predictions.db"
+    )
 
     model_config = SettingsConfigDict(
         env_file=str(PROJECT_ROOT / ".env"),

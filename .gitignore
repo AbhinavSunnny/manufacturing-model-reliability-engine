@@ -20,3 +20,6 @@ mlruns/
 
 # Serialized model artifacts (regenerable via the training scripts)
 ml/artifacts/
+
+# Prediction log (append-only SQLite, runtime artifact)
+ml/prediction_log/

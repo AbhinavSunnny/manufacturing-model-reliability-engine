@@ -18,6 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from ml.common import FEATURES  # noqa: E402
 
 from app.core.config import settings
+from app.monitoring.metrics import MODEL_LOADED
 
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,12 @@ class ModelManager:
             settings.BACKUP_MODEL_PATH, settings.BACKUP_MODEL_NAME
         )
         self.active = self.primary if self.primary is not None else self.backup
+        MODEL_LOADED.labels(model_name=settings.PRIMARY_MODEL_NAME).set(
+            1 if self.primary is not None else 0
+        )
+        MODEL_LOADED.labels(model_name=settings.BACKUP_MODEL_NAME).set(
+            1 if self.backup is not None else 0
+        )
 
     def _load_one(self, path, name):
         try:

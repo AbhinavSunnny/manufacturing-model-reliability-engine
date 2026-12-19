@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.logging import setup_logging
 from app.core.middleware import RequestTrackingMiddleware
 from app.api.health import router as health_router
+from app.api.metrics import router as metrics_router
 from app.api.predictions import router as predictions_router
 from app.monitoring.health_manager import health_manager
 from app.services.model_service import model_manager
@@ -59,6 +60,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 app.include_router(health_router)
 app.include_router(predictions_router)
+app.include_router(metrics_router)
 
 
 @app.get("/")
