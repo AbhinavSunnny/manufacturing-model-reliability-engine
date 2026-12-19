@@ -6,7 +6,7 @@ dataset), built with scikit-learn, XGBoost, MLflow and FastAPI.
 
 ## Repository layout
 
-    backend/               FastAPI service (health, readiness)
+    backend/               FastAPI service (health, readiness, prediction)
     ml/                    Training and evaluation pipeline
       common.py            Shared constants, paths and preprocessor (single source of truth)
       data/                Dataset download + raw/processed CSV files
@@ -59,7 +59,15 @@ Endpoints:
     GET  /         service information
     GET  /health   health check
     GET  /live     liveness probe
-    GET  /ready    readiness probe (returns 503 until dependencies are ready)
+    GET  /ready    readiness probe (returns 503 until the models are loaded)
+    POST /predict  predict failure probability for a single reading
+
+Example:
+
+    curl -X POST http://localhost:8000/predict \
+      -H "Content-Type: application/json" \
+      -d '{"type":"M","air_temperature":300,"process_temperature":310,
+           "rotational_speed":1500,"torque":40,"tool_wear":10}'
 
 ## Tests
 
@@ -77,6 +85,6 @@ All settings are optional and default to sensible values in
 
 ## Status
 
-This project is under active development. The remaining production-grade
-work (CI/CD, containerization, monitoring, drift detection) is tracked in
-the implementation roadmap.
+The ML pipeline, model registry integration and the serving API are
+implemented. The remaining production-grade work (CI/CD, containerization,
+monitoring, drift detection) is tracked in the implementation roadmap.

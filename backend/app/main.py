@@ -8,6 +8,9 @@ from app.core.config import settings
 from app.core.logging import setup_logging
 from app.core.middleware import RequestTrackingMiddleware
 from app.api.health import router as health_router
+from app.api.predictions import router as predictions_router
+from app.monitoring.health_manager import health_manager
+from app.services.model_service import model_manager
 
 
 setup_logging()
@@ -18,6 +21,8 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting Manufacturing Reliability Engine")
+    model_manager.load()
+    health_manager.update_model_status(model_manager.status())
     yield
     logger.info("Shutting down Manufacturing Reliability Engine")
 
@@ -53,6 +58,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 
 app.include_router(health_router)
+app.include_router(predictions_router)
 
 
 @app.get("/")

@@ -6,10 +6,12 @@ class HealthManager:
 
     def __init__(self):
         self.dependencies = {
-            "database": "not_configured",
-            "primary_model": "not_configured",
-            "backup_model": "not_configured"
+            "primary_model": "not_loaded",
+            "backup_model": "not_loaded",
         }
+
+    def update_model_status(self, status):
+        self.dependencies.update(status)
 
     def get_health_status(self):
 
