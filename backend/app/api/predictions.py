@@ -14,7 +14,7 @@ router = APIRouter(tags=["Prediction"])
 
 
 @router.post("/predict", response_model=PredictionResponse)
-async def predict(input_data: PredictionInput):
+def predict(input_data: PredictionInput):
 
     try:
         features_df = build_features(input_data)

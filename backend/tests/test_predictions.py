@@ -78,3 +78,28 @@ def test_predict_no_model_loaded(monkeypatch):
     monkeypatch.setattr(model_service.model_manager, "active", None)
     response = client.post("/predict", json=VALID_PAYLOAD)
     assert response.status_code == 503
+
+
+class _FakeModel:
+    def predict_proba(self, X):
+        return [[0.2, 0.8]]
+
+
+def test_predict_endpoint_with_loaded_model(monkeypatch):
+    # Exercises the full path (build_features -> real predict -> response),
+    # not a mocked predict, to confirm the endpoint works end-to-end.
+    monkeypatch.setattr(
+        model_service.model_manager,
+        "active",
+        (_FakeModel(), "random_forest", 0.15),
+    )
+
+    response = client.post("/predict", json=VALID_PAYLOAD)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["probability"] == pytest.approx(0.8)
+    assert body["prediction"] == 1
+    assert body["prediction_label"] == "Failure"
+    assert body["model_name"] == "random_forest"
+    assert body["threshold"] == 0.15
