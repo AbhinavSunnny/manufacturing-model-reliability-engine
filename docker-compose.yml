@@ -1,0 +1,17 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mre-api:latest
+    container_name: mre-api
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+    volumes:
+      # Serialized models are gitignored and mounted read-only; the image
+      # contains only code + dependencies, so model updates need no rebuild.
+      - ./ml/artifacts:/app/ml/artifacts:ro
+    restart: unless-stopped

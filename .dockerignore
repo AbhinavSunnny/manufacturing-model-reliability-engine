@@ -1,0 +1,49 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+*.so
+
+# --- Virtual environments ---
+venv/
+.venv/
+
+# --- Environment / secrets (never bake into the image) ---
+.env
+.env.*
+
+# --- Version control ---
+.git/
+.gitignore
+.github/
+
+# --- macOS ---
+.DS_Store
+
+# --- MLflow tracking store and file backend (runtime artifacts) ---
+ml/tracking/mlflow.db
+ml/tracking/mlruns/
+mlruns/
+
+# --- Serialized models — mounted read-only at runtime, never baked in ---
+ml/artifacts/
+
+# --- Raw/processed data — regenerable via the training scripts ---
+ml/data/
+
+# --- Not needed to serve ---
+docs/
+frontend/
+deployment/
+infrastructure/
+scripts/
+ml/notebooks/
+backend/tests/
+ml/tests/
+
+# --- Build / tooling metadata ---
+Dockerfile
+.dockerignore
+docker-compose.yml
+requirements-dev.txt
