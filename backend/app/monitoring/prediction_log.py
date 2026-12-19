@@ -39,7 +39,13 @@ class PredictionLogger:
 
     def _connect(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(self.path), check_same_thread=False)
+        # Autocommit (isolation_level=None) so every INSERT is committed
+        # immediately. The shared connection is reused across the FastAPI
+        # threadpool, and the implicit-transaction state is not thread-safe
+        # across that reuse — it silently drops writes after the first.
+        conn = sqlite3.connect(
+            str(self.path), check_same_thread=False, isolation_level=None
+        )
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute(_SCHEMA)
         return conn
@@ -66,7 +72,6 @@ class PredictionLogger:
                     record["tool_wear"],
                 ),
             )
-            self._conn.commit()
 
 
 prediction_logger = PredictionLogger(settings.PREDICTION_LOG_PATH)

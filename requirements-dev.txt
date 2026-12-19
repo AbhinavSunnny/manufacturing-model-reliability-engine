@@ -67,6 +67,7 @@ skops==0.16.0
 smmap==5.0.3
 SQLAlchemy==2.1.10
 sqlparse==0.6.1
+streamlit==1.68.0
 ucimlrepo==0.0.7
 urllib3==2.8.1
 uvloop==0.24.0

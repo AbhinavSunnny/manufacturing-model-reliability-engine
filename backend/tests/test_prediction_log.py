@@ -1,6 +1,7 @@
 """Tests for the prediction log."""
 
 import sqlite3
+import threading
 
 from app.monitoring.prediction_log import PredictionLogger
 from app.schemas import PredictionInput
@@ -72,3 +73,27 @@ def test_log_creates_parent_directory(tmp_path):
     logger = PredictionLogger(str(path))
     logger.log(_payload())
     assert path.exists()
+
+
+def test_log_writes_from_multiple_threads(tmp_path):
+    # The logger is shared across the FastAPI threadpool; a shared connection
+    # must not drop writes across threads (regression for the implicit-
+    # transaction commit bug).
+    logger = PredictionLogger(str(tmp_path / "predictions.db"))
+    n_threads = 8
+    n_each = 5
+
+    def _write():
+        for _ in range(n_each):
+            logger.log(_payload())
+
+    threads = [threading.Thread(target=_write) for _ in range(n_threads)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    conn = sqlite3.connect(str(tmp_path / "predictions.db"))
+    count = conn.execute("SELECT COUNT(*) FROM predictions").fetchone()[0]
+    conn.close()
+    assert count == n_threads * n_each
