@@ -1,0 +1,87 @@
+{
+    "validation_policy": "manufacturing-reliability-v1",
+    "results": [
+        {
+            "model_name": "manufacturing-failure-primary",
+            "model_type": "random_forest",
+            "version": 2,
+            "source_run_id": "2b2b76d2507e4956b01482ba28cddf7b",
+            "validation_status": "passed",
+            "metrics": {
+                "recall": 0.8235294117647058,
+                "precision": 0.5045045045045045,
+                "pr_auc": 0.7763644882187599,
+                "f1_score": 0.6256983240223464
+            },
+            "metric_checks": {
+                "recall": {
+                    "actual": 0.8235294117647058,
+                    "required": 0.8,
+                    "passed": true
+                },
+                "precision": {
+                    "actual": 0.5045045045045045,
+                    "required": 0.45,
+                    "passed": true
+                },
+                "pr_auc": {
+                    "actual": 0.7763644882187599,
+                    "required": 0.75,
+                    "passed": true
+                },
+                "f1_score": {
+                    "actual": 0.6256983240223464,
+                    "required": 0.6,
+                    "passed": true
+                }
+            },
+            "artifact_check": {
+                "loaded": true,
+                "prediction_test_passed": true,
+                "sample_records": 5
+            },
+            "validated_at": "2026-12-19T05:20:44.702476+00:00"
+        },
+        {
+            "model_name": "manufacturing-failure-backup",
+            "model_type": "xgboost",
+            "version": 2,
+            "source_run_id": "e6b0c87753d9461db145f4844cfbecfc",
+            "validation_status": "passed",
+            "metrics": {
+                "recall": 0.8088235294117647,
+                "precision": 0.4954954954954955,
+                "pr_auc": 0.8323069142597567,
+                "f1_score": 0.6145251396648045
+            },
+            "metric_checks": {
+                "recall": {
+                    "actual": 0.8088235294117647,
+                    "required": 0.8,
+                    "passed": true
+                },
+                "precision": {
+                    "actual": 0.4954954954954955,
+                    "required": 0.45,
+                    "passed": true
+                },
+                "pr_auc": {
+                    "actual": 0.8323069142597567,
+                    "required": 0.75,
+                    "passed": true
+                },
+                "f1_score": {
+                    "actual": 0.6145251396648045,
+                    "required": 0.6,
+                    "passed": true
+                }
+            },
+            "artifact_check": {
+                "loaded": true,
+                "prediction_test_passed": true,
+                "sample_records": 5
+            },
+            "validated_at": "2026-12-19T05:20:44.811716+00:00"
+        }
+    ]
+}

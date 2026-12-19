@@ -75,7 +75,7 @@ def validate_registered_model(
 
     run = client.get_run(run_id)
 
-    actual_model_type = run.data.tags.get("model_name")
+    actual_model_type = run.data.params.get("model_name")
 
     if actual_model_type != expected_model_type:
         raise RuntimeError(

@@ -44,6 +44,7 @@ Run every script from the project root with `python -m`:
     python -m ml.training.train_with_mlflow
     python -m ml.evaluation.evaluate_selected_models
     python -m ml.registry.validate_models
+    python -m ml.registry.register_models
 
 The pipeline uses the AI4I 2020 predictive-maintenance dataset
 (https://archive.ics.uci.edu/dataset/601) and predicts the binary target
@@ -71,7 +72,7 @@ Example:
 
 ## Tests
 
-    python -m pytest backend/tests -q
+    python -m pytest backend/tests ml/tests -q
 
 ## Configuration
 

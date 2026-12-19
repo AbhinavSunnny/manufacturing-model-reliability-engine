@@ -1,0 +1,24 @@
+{
+    "promotion_policy": "manufacturing-reliability-v1",
+    "registered_at": "2026-12-19T05:20:52.072503+00:00",
+    "results": [
+        {
+            "model_name": "manufacturing-failure-primary",
+            "model_type": "random_forest",
+            "version": 2,
+            "registered": false,
+            "validation_status": "passed",
+            "alias": "production",
+            "source_run_id": "2b2b76d2507e4956b01482ba28cddf7b"
+        },
+        {
+            "model_name": "manufacturing-failure-backup",
+            "model_type": "xgboost",
+            "version": 2,
+            "registered": false,
+            "validation_status": "passed",
+            "alias": "production",
+            "source_run_id": "e6b0c87753d9461db145f4844cfbecfc"
+        }
+    ]
+}

@@ -1,173 +1,140 @@
+"""Register trained models in MLflow and assign model-version aliases.
+
+Flow per candidate model (see ml.common.MODEL_CANDIDATES):
+  1. Find the latest FINISHED run for the model type (params.model_name).
+  2. Register it (idempotent: skipped if that run is already registered).
+  3. Validate the registered version against the acceptance gates.
+  4. Assign the "staging" alias, then "production" if validation passed.
+
+Run:
+    python -m ml.registry.register_models
+"""
 
 import json
 from datetime import datetime, timezone
 
 import mlflow
-import mlflow.pyfunc
 import pandas as pd
 
 from mlflow.tracking import MlflowClient
 
-from ml.tracking.mlflow_config import configure_mlflow
+from backend.app.core.config import settings
 
 from ml.common import (
     EVALUATION_DIR,
     FEATURES,
     MODEL_CANDIDATES,
     TRAIN_PATH,
-    VALIDATION_THRESHOLDS,
 )
+from ml.registry.validate_models import validate_registered_model
+from ml.tracking.mlflow_config import configure_mlflow
 
 
-REPORT_PATH = EVALUATION_DIR / "model_validation.json"
+REPORT_PATH = EVALUATION_DIR / "model_registration.json"
 
 
-def validate_metrics(metrics):
+def find_latest_finished_run(client, model_type, experiment_name=None):
 
-    checks = {}
+    name = (
+        experiment_name
+        if experiment_name is not None
+        else settings.MLFLOW_EXPERIMENT_NAME
+    )
 
-    for metric_name, minimum in VALIDATION_THRESHOLDS.items():
+    experiment = client.get_experiment_by_name(name)
 
-        actual = metrics.get(metric_name)
+    if experiment is None:
+        raise RuntimeError(f"Experiment not found: {name}")
 
-        checks[metric_name] = {
-            "actual": actual,
-            "required": minimum,
-            "passed": (
-                actual is not None
-                and actual >= minimum
-            ),
-        }
+    runs = client.search_runs(
+        experiment_ids=[experiment.experiment_id],
+        filter_string=(
+            f"params.model_name = '{model_type}' "
+            f"and attributes.status = 'FINISHED'"
+        ),
+        order_by=["attributes.start_time DESC"],
+    )
 
-    return checks
+    if not runs:
+        raise RuntimeError(
+            f"No finished run found for model_type={model_type}"
+        )
+
+    return runs[0]
 
 
-def validate_registered_model(
-    client,
-    model_name,
-    expected_model_type,
-    sample_data,
-):
-
-    print(f"\nValidating: {model_name}")
+def find_registered_version(client, model_name, run_id):
 
     versions = client.search_model_versions(
-        filter_string=f"name = '{model_name}'"
+        filter_string=f"name = '{model_name}' and run_id = '{run_id}'"
     )
 
-    if not versions:
-        raise RuntimeError(
-            f"No registered versions found for {model_name}"
+    return versions[0] if versions else None
+
+
+def register_model(client, model_name, run_id):
+    """Register a run's model, skipping if it is already registered."""
+
+    existing = find_registered_version(client, model_name, run_id)
+
+    if existing is not None:
+        return existing, False
+
+    version = mlflow.register_model(
+        model_uri=f"runs:/{run_id}/model",
+        name=model_name,
+    )
+
+    return version, True
+
+
+def set_model_alias(client, model_name, version, alias):
+
+    client.set_registered_model_alias(
+        name=model_name,
+        alias=alias,
+        version=str(version),
+    )
+
+
+def register_and_promote(client, sample_data, experiment_name=None):
+
+    results = []
+
+    for model_name, model_type in MODEL_CANDIDATES.items():
+
+        run = find_latest_finished_run(client, model_type, experiment_name)
+        run_id = run.info.run_id
+
+        _, created = register_model(client, model_name, run_id)
+
+        validation = validate_registered_model(
+            client=client,
+            model_name=model_name,
+            expected_model_type=model_type,
+            sample_data=sample_data,
         )
 
-    latest_version = max(
-        versions,
-        key=lambda item: int(item.version),
-    )
+        version = validation["version"]
 
-    version_number = latest_version.version
-    run_id = latest_version.run_id
+        set_model_alias(client, model_name, version, "staging")
 
-    if not run_id:
-        raise RuntimeError(
-            f"No source run associated with {model_name}"
-        )
+        promoted = False
+        if validation["validation_status"] == "passed":
+            set_model_alias(client, model_name, version, "production")
+            promoted = True
 
-    run = client.get_run(run_id)
+        results.append({
+            "model_name": model_name,
+            "model_type": model_type,
+            "version": version,
+            "registered": created,
+            "validation_status": validation["validation_status"],
+            "alias": "production" if promoted else "staging",
+            "source_run_id": run_id,
+        })
 
-    actual_model_type = run.data.tags.get("model_name")
-
-    if actual_model_type != expected_model_type:
-        raise RuntimeError(
-            f"Unexpected model type for {model_name}: "
-            f"{actual_model_type}"
-        )
-
-    # Read metrics already recorded in the successful MLflow run.
-    # This does not reevaluate the held-out test dataset.
-    metrics = run.data.metrics
-
-    metric_checks = validate_metrics(metrics)
-
-    # Load the registered model and perform an inference smoke test.
-    model_uri = (
-        f"models:/{model_name}/{version_number}"
-    )
-
-    model = mlflow.pyfunc.load_model(model_uri)
-
-    prediction = model.predict(sample_data)
-
-    if len(prediction) != len(sample_data):
-        raise RuntimeError(
-            "Prediction output length does not match input length."
-        )
-
-    artifact_check = {
-        "loaded": True,
-        "prediction_test_passed": True,
-        "sample_records": len(sample_data),
-    }
-
-    all_metrics_passed = all(
-        check["passed"]
-        for check in metric_checks.values()
-    )
-
-    validation_passed = (
-        all_metrics_passed
-        and artifact_check["loaded"]
-        and artifact_check["prediction_test_passed"]
-    )
-
-    result = {
-        "model_name": model_name,
-        "model_type": expected_model_type,
-        "version": version_number,
-        "source_run_id": run_id,
-        "validation_status": (
-            "passed" if validation_passed else "failed"
-        ),
-        "metrics": {
-            name: metrics.get(name)
-            for name in VALIDATION_THRESHOLDS
-        },
-        "metric_checks": metric_checks,
-        "artifact_check": artifact_check,
-        "validated_at": datetime.now(
-            timezone.utc
-        ).isoformat(),
-    }
-
-    client.set_model_version_tag(
-        model_name,
-        version_number,
-        "validation_status",
-        result["validation_status"],
-    )
-
-    client.set_model_version_tag(
-        model_name,
-        version_number,
-        "validation_policy",
-        "manufacturing-reliability-v1",
-    )
-
-    print("Version:", version_number)
-    print("Validation:", result["validation_status"])
-    print("Metric checks:")
-
-    for name, check in metric_checks.items():
-        print(
-            f"  {name}: {check['actual']} "
-            f"(minimum: {check['required']}) "
-            f"=> {'PASS' if check['passed'] else 'FAIL'}"
-        )
-
-    print("Artifact loading:", artifact_check["loaded"])
-    print("Prediction smoke test:", artifact_check["prediction_test_passed"])
-
-    return result
+    return results
 
 
 def main():
@@ -183,46 +150,31 @@ def main():
 
     sample_data = train_df[FEATURES].head(5).copy()
 
-    if len(sample_data) != 5:
-        raise ValueError("Insufficient sample records.")
+    results = register_and_promote(client, sample_data)
 
-    results = []
-
-    for model_name, expected_type in MODEL_CANDIDATES.items():
-
-        result = validate_registered_model(
-            client=client,
-            model_name=model_name,
-            expected_model_type=expected_type,
-            sample_data=sample_data,
-        )
-
-        results.append(result)
-
-    REPORT_PATH.parent.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
+    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     with open(REPORT_PATH, "w") as file:
         json.dump(
             {
-                "validation_policy": "manufacturing-reliability-v1",
+                "promotion_policy": "manufacturing-reliability-v1",
+                "registered_at": datetime.now(timezone.utc).isoformat(),
                 "results": results,
             },
             file,
             indent=4,
         )
 
-    print("\nMODEL VALIDATION SUMMARY")
+    print("\nMODEL REGISTRATION SUMMARY")
 
     for result in results:
         print(
-            f"{result['model_name']}: "
-            f"{result['validation_status'].upper()}"
+            f"{result['model_name']} v{result['version']}: "
+            f"{result['validation_status'].upper()} "
+            f"-> alias '{result['alias']}'"
         )
 
-    print("\nValidation report saved to:")
+    print("\nRegistration report saved to:")
     print(REPORT_PATH)
 
 
